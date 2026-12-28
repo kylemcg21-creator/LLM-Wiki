@@ -14,8 +14,8 @@ class TestStatsBasic:
         (tmp_path / "raw").mkdir()
 
         stats = get_stats(tmp_path)
-        assert stats.page_count == 0
-        assert stats.raw_count == 0
+        assert stats.total_pages == 0
+        assert stats.raw_files == 0
 
 
 class TestStatsPageCounting:
@@ -29,7 +29,7 @@ class TestStatsPageCounting:
             (wiki / f"page-{i}.md").write_text(f"# Page {i}")
 
         stats = get_stats(tmp_path)
-        assert stats.page_count == 5
+        assert stats.total_pages == 5
 
     def test_stats_count_nested_pages(self, tmp_path: Path):
         """Should count pages in nested directories."""
@@ -41,7 +41,7 @@ class TestStatsPageCounting:
             (wiki / "concepts" / f"concept-{i}.md").write_text(f"# Concept {i}")
 
         stats = get_stats(tmp_path)
-        assert stats.page_count == 6
+        assert stats.total_pages == 6
 
     def test_stats_exclude_index_and_log(self, tmp_path: Path):
         """Should handle counting of index.md and log.md."""
@@ -54,7 +54,7 @@ class TestStatsPageCounting:
 
         stats = get_stats(tmp_path)
         # All should be counted, including special pages
-        assert stats.page_count >= 3
+        assert stats.total_pages >= 3
 
 
 class TestStatsRawCounting:
@@ -67,7 +67,7 @@ class TestStatsRawCounting:
             (tmp_path / "raw" / f"file-{i}.md").write_text(f"content {i}")
 
         stats = get_stats(tmp_path)
-        assert stats.raw_count == 10
+        assert stats.raw_files == 10
 
     def test_stats_count_nested_raw(self, tmp_path: Path):
         """Should count nested raw files."""
@@ -78,7 +78,7 @@ class TestStatsRawCounting:
             (tmp_path / "raw" / "notes" / f"note-{i}.md").write_text(f"note {i}")
 
         stats = get_stats(tmp_path)
-        assert stats.raw_count == 6
+        assert stats.raw_files == 6
 
     def test_stats_skip_gitkeep_readme(self, tmp_path: Path):
         """Should skip .gitkeep and README files."""
@@ -89,7 +89,7 @@ class TestStatsRawCounting:
 
         stats = get_stats(tmp_path)
         # Should only count actual-file.md
-        assert stats.raw_count == 1
+        assert stats.raw_files == 1
 
 
 class TestLogParsing:
@@ -106,74 +106,62 @@ class TestLogParsing:
     def test_parse_single_log_entry(self, tmp_path: Path):
         """Should parse single log entry."""
         log = tmp_path / "log.md"
-        log.write_text("# Log\n\n## 2026-08-22\n\nCreated first entity page.\n")
+        log.write_text("# Log\n\n## [2026-08-22] ingest | Created first entity page\n")
 
         entries = parse_log(log)
-        assert len(entries) >= 1
+        assert entries == [
+            {"date": "2026-08-22", "operation": "ingest", "detail": "Created first entity page"}
+        ]
 
     def test_parse_multiple_log_entries(self, tmp_path: Path):
         """Should parse multiple dated entries."""
         log = tmp_path / "log.md"
         log_content = """# Log
 
-## 2026-08-22
+## [2026-08-20] init | Initial setup
 
-Worked on synthesis page.
-
-## 2026-08-21
+## [2026-08-21] ingest | Entity pages
 
 Added entity pages.
 
-## 2026-08-20
-
-Initial setup complete.
+## [2026-08-22] lint | Synthesis page
 """
         log.write_text(log_content)
 
         entries = parse_log(log)
-        assert len(entries) >= 1
+        assert [e["operation"] for e in entries] == ["init", "ingest", "lint"]
 
     def test_parse_log_with_special_dates(self, tmp_path: Path):
         """Should parse various date formats in log."""
         log = tmp_path / "log.md"
         log_content = """# Log
 
-## 2026-08-22
+## [2026-08-21T09:30] ingest | Timestamped entry
 
-Latest entry.
-
-## 2026-08-21
-
-Another entry.
+## [Aug 22 2026] lint | Free-form date
 """
         log.write_text(log_content)
 
         entries = parse_log(log)
-        # Should parse at least one entry
-        assert len(entries) >= 1
+        # The bracketed date is kept verbatim, whatever its format
+        assert [e["date"] for e in entries] == ["2026-08-21T09:30", "Aug 22 2026"]
 
     def test_parse_log_with_limit(self, tmp_path: Path):
         """Should respect limit parameter."""
         log = tmp_path / "log.md"
         log_content = """# Log
 
-## 2026-08-22
+## [2026-08-20] ingest | Entry 1
 
-Entry 1
+## [2026-08-21] ingest | Entry 2
 
-## 2026-08-21
-
-Entry 2
-
-## 2026-08-20
-
-Entry 3
+## [2026-08-22] ingest | Entry 3
 """
         log.write_text(log_content)
 
         entries = parse_log(log, limit=2)
-        # Should return at most limit entries
-        assert len(entries) <= 2
+        # The most recent `limit` entries, in file order
+        assert [e["detail"] for e in entries] == ["Entry 2", "Entry 3"]
 
 
 class TestLogContent:
@@ -182,12 +170,12 @@ class TestLogContent:
     def test_log_entry_with_markdown_formatting(self, tmp_path: Path):
         """Should preserve markdown in log entries."""
         log = tmp_path / "log.md"
-        log.write_text("# Log\n\n## 2026-08-22\n\n- Bullet 1\n- Bullet 2\n\n**Bold text**\n")
+        log.write_text(
+            "# Log\n\n## [2026-08-22] ingest | **Bold** title\n\n- Bullet 1\n- Bullet 2\n"
+        )
 
         entries = parse_log(log)
-        if entries:
-            # Entry should have content
-            assert entries[0]
+        assert entries[0]["detail"] == "**Bold** title"
 
 
 class TestStatsLargeScale:
@@ -213,8 +201,8 @@ class TestStatsLargeScale:
         stats = get_stats(tmp_path)
         elapsed = time.time() - start
 
-        assert stats.page_count == 100
-        assert stats.raw_count == 50
+        assert stats.total_pages == 100
+        assert stats.raw_files == 50
         assert elapsed < 2.0  # Should complete quickly
 
     def test_stats_large_log(self, tmp_path: Path):
@@ -224,7 +212,7 @@ class TestStatsLargeScale:
         # Create log with 100 entries
         lines = ["# Log\n"]
         for i in range(100):
-            lines.append(f"\n## 2026-08-{(i % 28) + 1}\n\nEntry {i}\n")
+            lines.append(f"\n## [2026-08-{(i % 28) + 1:02d}] ingest | Entry {i}\n")
 
         log.write_text("".join(lines))
 
@@ -234,7 +222,8 @@ class TestStatsLargeScale:
         entries = parse_log(log)
         elapsed = time.time() - start
 
-        assert len(entries) > 0
+        assert len(entries) == 10  # default limit
+        assert entries[-1]["detail"] == "Entry 99"
         assert elapsed < 1.0  # Should parse quickly
 
 
@@ -244,19 +233,13 @@ class TestLogEdgeCases:
     def test_log_with_unicode_content(self, tmp_path: Path):
         """Should handle unicode in log entries."""
         log = tmp_path / "log.md"
-        log.write_text("# Log\n\n## 2026-08-22\n\nWorked on Café résumé 日本語\n")
+        log.write_text("# Log\n\n## [2026-08-22] ingest | Café résumé 日本語\n", encoding="utf-8")
 
         entries = parse_log(log)
-        # Should handle unicode
-        assert isinstance(entries, list)
+        assert entries[0]["detail"] == "Café résumé 日本語"
 
     def test_log_missing_file(self, tmp_path: Path):
         """Should handle missing log file gracefully."""
         log = tmp_path / "nonexistent.md"
 
-        try:
-            entries = parse_log(log)
-            # May raise or return empty
-            assert isinstance(entries, list)
-        except FileNotFoundError:
-            pass
+        assert parse_log(log) == []

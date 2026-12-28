@@ -48,10 +48,12 @@ class TestExpandSpecialCharacters:
         assert section is not None
 
     def test_extract_section_heading_with_dash(self):
-        """Should match headings with dashes."""
+        """Dashes split a heading into segments; a query matches the full title or one segment."""
         text = "# Foo-Bar-Baz\n\nContent"
-        section = extract_section(text, "foo-bar")
-        assert section is not None
+        for query in ("foo-bar-baz", "bar", "ba"):
+            section = extract_section(text, query)
+            assert section is not None, query
+            assert section.heading == "Foo-Bar-Baz"
 
 
 class TestExpandHeadingHierarchy:
@@ -104,7 +106,7 @@ class TestExpandFormattingPreservation:
         text = "# Section\n\n**Bold text** and normal"
         section = extract_section(text, "section")
         assert section is not None
-        assert "**Bold**" in section.content
+        assert "**Bold text**" in section.content
 
     def test_extract_section_preserves_italic(self):
         """Should preserve italic formatting."""

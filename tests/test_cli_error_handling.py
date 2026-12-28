@@ -14,7 +14,7 @@ def test_cli_search_with_no_wiki_found(tmp_path: Path):
     with runner.isolated_filesystem():
         result = runner.invoke(main, ["search", "query"])
         assert result.exit_code != 0
-        assert "not found" in result.output.lower() or "cannot find" in result.output.lower()
+        assert "could not find llm-wiki root" in result.output.lower()
 
 
 def test_cli_search_invalid_limit(tmp_path: Path):
