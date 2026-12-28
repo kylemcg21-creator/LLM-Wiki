@@ -9,7 +9,7 @@ from pathlib import Path
 from .links import iter_wiki_pages
 from .paths import raw_dir, wiki_dir
 
-LOG_ENTRY_RE = re.compile(r"^## \[([^\]]+)\] (\w+) \| (.+)$", re.MULTILINE)
+LOG_ENTRY_RE = re.compile(r"^## \[([^\]]+)\] ([\w-]+) \| (.+)$", re.MULTILINE)
 
 
 @dataclass
