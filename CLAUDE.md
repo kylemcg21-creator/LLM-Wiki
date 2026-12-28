@@ -26,7 +26,7 @@ make demo-search   # shortcut for the line above
 ```bash
 pip install -e ".[dev,mcp]"        # editable install with dev + MCP extras
 
-pytest -v                           # run tests
+pytest -v                           # run tests (also: make test — pytest only, no ruff)
 pytest -v tests/test_lint.py        # single file
 pytest -v tests/test_lint.py::test_broken_link_detected   # single test
 
@@ -41,8 +41,8 @@ python scripts/sync_agents.py       # copy root AGENTS.md -> scaffold + all exam
                                      # required after any AGENTS.md edit; CI fails if out of sync
 make sync-agents                    # same, via Makefile
 
-make demo / demo-search / demo-lint / demo-ingest   # wiki --root examples/demo <cmd>
-./scripts/demo-walkthrough.sh       # scripted end-to-end CLI tour (also run in CI)
+make demo / demo-search / demo-lint / demo-stats / demo-ingest   # wiki --root examples/demo <cmd>
+./scripts/demo-walkthrough.sh       # scripted end-to-end CLI tour (also run in CI); or: make walkthrough
 ```
 
 Coverage gate: `pytest.ini_options` in `pyproject.toml` sets `--cov-fail-under=80` and omits
@@ -122,3 +122,5 @@ The literal template `wiki init` copies into new projects: `AGENTS.md`, `CLAUDE.
 (a short pointer file, not this one), `templates/`, empty `wiki/` subdirs, and MCP configs
 for Cursor/Claude Code/Windsurf/OpenCode. It is excluded from coverage
 (`tool.coverage.run.omit`) and kept in sync with root `AGENTS.md` as described above.
+Its `CLAUDE.md` is hand-maintained — `sync_agents.py` doesn't touch it — so update its
+command and MCP tool lists whenever you add a CLI command or MCP tool.

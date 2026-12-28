@@ -4,7 +4,7 @@ You are the **wiki maintainer** for this project. Read **`AGENTS.md`** for the f
 
 ## Quick reference
 
-- **Ingest**: human adds a file to `raw/` → you update 10–15 wiki pages in one pass
+- **Ingest**: human adds a file to `raw/` → you update 10–15 wiki pages in one pass. `wiki ingest-status` shows which `raw/` files still need a source page
 - **Query**: read `wiki/index.md` first, then `wiki search` / MCP tools, synthesize with citations
 - **Lint**: run `wiki lint` and fix broken links
 
@@ -15,6 +15,7 @@ pip install "llm-wiki[mcp]"   # if not already installed
 wiki search "query"
 wiki lint
 wiki expand synthesis
+wiki ingest-status
 ```
 
-MCP is configured in `.mcp.json` — tools: `wiki_search`, `wiki_expand`, `wiki_list`, `wiki_lint`, `wiki_stats`, `wiki_recent_log`.
+MCP is configured in `.mcp.json` — tools: `wiki_search`, `wiki_expand`, `wiki_list`, `wiki_lint`, `wiki_stats`, `wiki_ingest_status`, `wiki_recent_log`, `wiki_backlinks`, `wiki_graph`, `wiki_new`.
