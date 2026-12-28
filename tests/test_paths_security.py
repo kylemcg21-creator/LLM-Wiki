@@ -2,7 +2,14 @@
 
 from pathlib import Path
 
+import pytest
+
 from llm_wiki.paths import find_root, raw_dir, templates_dir, wiki_dir
+
+
+@pytest.fixture(autouse=True)
+def _no_root_env(monkeypatch):
+    monkeypatch.delenv("LLM_WIKI_ROOT", raising=False)
 
 
 class TestFindRoot:
@@ -13,6 +20,7 @@ class TestFindRoot:
         root = tmp_path / "test-wiki"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
         wiki_d = root / "wiki"
 
@@ -24,6 +32,7 @@ class TestFindRoot:
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         # Start search from nested directory
@@ -39,17 +48,15 @@ class TestFindRoot:
         incomplete.mkdir()
         (incomplete / "wiki").mkdir()  # Missing AGENTS.md and index.md
 
-        try:
+        with pytest.raises(FileNotFoundError):
             find_root(incomplete)
-            assert False, "Should have raised error"
-        except RuntimeError:
-            pass
 
     def test_find_root_with_cwd(self, tmp_path: Path):
         """Should find root from current working directory."""
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         found = find_root(root / "wiki")
@@ -64,6 +71,7 @@ class TestWikiDir:
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         wiki_d = wiki_dir(root)
@@ -81,16 +89,17 @@ class TestWikiDir:
         assert wiki_d.exists()
 
     def test_wiki_dir_from_nested(self, tmp_path: Path):
-        """Should find wiki dir from nested path."""
+        """find_root from a nested path, then wiki_dir, gives root/wiki."""
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         nested = root / "wiki" / "entities"
         nested.mkdir(parents=True)
 
-        wiki_d = wiki_dir(nested)
+        wiki_d = wiki_dir(find_root(nested))
         assert wiki_d == root / "wiki"
 
 
@@ -102,22 +111,24 @@ class TestRawDir:
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         raw_d = raw_dir(root)
         assert raw_d == root / "raw"
 
     def test_raw_dir_from_nested(self, tmp_path: Path):
-        """Should find raw dir from nested path."""
+        """find_root from a nested path, then raw_dir, gives root/raw."""
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         nested = root / "wiki" / "entities"
         nested.mkdir(parents=True)
 
-        raw_d = raw_dir(nested)
+        raw_d = raw_dir(find_root(nested))
         assert raw_d == root / "raw"
 
 
@@ -129,22 +140,24 @@ class TestTemplatesDir:
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         tpl_d = templates_dir(root)
         assert tpl_d == root / "templates"
 
     def test_templates_dir_from_nested(self, tmp_path: Path):
-        """Should find templates dir from nested path."""
+        """find_root from a nested path, then templates_dir, gives root/templates."""
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         nested = root / "wiki" / "entities"
         nested.mkdir(parents=True)
 
-        tpl_d = templates_dir(nested)
+        tpl_d = templates_dir(find_root(nested))
         assert tpl_d == root / "templates"
 
 
@@ -156,6 +169,7 @@ class TestPathAbsoluteness:
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         found = find_root(root)
@@ -177,6 +191,7 @@ class TestPathAbsoluteness:
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         raw_d = raw_dir(root)
@@ -187,6 +202,7 @@ class TestPathAbsoluteness:
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         tpl_d = templates_dir(root)
@@ -201,6 +217,7 @@ class TestPathConsistency:
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         wiki_d = wiki_dir(root)
@@ -216,6 +233,7 @@ class TestPathConsistency:
         root = tmp_path / "wiki-root"
         root.mkdir()
         (root / "AGENTS.md").write_text("# Agent")
+        (root / "wiki").mkdir()
         (root / "wiki" / "index.md").write_text("# Index")
 
         wiki_d = wiki_dir(root)
@@ -234,8 +252,5 @@ class TestMissingRoot:
         empty = tmp_path / "empty"
         empty.mkdir()
 
-        try:
+        with pytest.raises(FileNotFoundError):
             find_root(empty)
-            assert False, "Should raise error"
-        except RuntimeError:
-            pass

@@ -138,10 +138,11 @@ class TestBootstrapErrorHandling:
     """Test error handling in bootstrap."""
 
     def test_bootstrap_parent_not_exists(self, tmp_path: Path):
-        """Should handle when parent directory doesn't exist."""
+        """Should create missing parent directories."""
         target = tmp_path / "nonexistent" / "parent" / "wiki"
-        result = bootstrap_wiki(target, parents=True)
+        result = bootstrap_wiki(target)
         assert result.target.exists()
+        assert (target / "wiki" / "index.md").exists()
 
     def test_bootstrap_permission_error(self, tmp_path: Path):
         """Should handle permission errors gracefully."""
